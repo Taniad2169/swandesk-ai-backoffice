@@ -13,7 +13,7 @@
   header strong { font-size:1.1rem; }
   .hbtns { display:flex; gap:8px; }
   main { max-width:920px; margin:0 auto; padding:20px; }
-  .box { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; }
+  .box { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; margin-top:14px; }
   #gate { max-width:380px; margin:12vh auto; padding:0 20px; }
   #gate h1 { color:var(--ocean); font-size:1.4rem; margin:0 0 14px; }
   #gate .back { display:block; text-align:center; margin-top:14px; color:var(--ocean); font-size:.9rem; }
@@ -23,7 +23,7 @@
   button.alt { background:#fff; color:var(--ocean); border:1px solid var(--ocean); }
   button.mini { padding:4px 12px; font-size:.8rem; }
   .err { color:#c0392b; font-size:.9rem; min-height:1.2em; }
-  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; }
   .tab { background:#fff; color:var(--ocean); border:1px solid var(--line); }
   .tab.on { background:var(--ocean); color:#fff; border-color:var(--ocean); }
   h2 { color:var(--ocean); margin:0 0 4px; font-size:1.3rem; }
@@ -33,8 +33,25 @@
   .hint { color:var(--muted); font-size:.85rem; flex:1; }
   .cnt { color:var(--muted); font-size:.8rem; }
   textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:.95rem; resize:vertical; }
-  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:10px; }
   .fine { color:var(--muted); font-size:.85rem; }
+  .gridf { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; margin:14px 0; }
+  .gridf label { display:grid; gap:4px; font-weight:600; color:var(--ocean); font-size:.85rem; }
+  .gridf .wide { grid-column:1/-1; }
+  .gridf input, .gridf select, .gridf textarea { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; font-weight:400; color:var(--ink); background:#fff; }
+  .temps { display:flex; gap:10px; flex-wrap:wrap; margin-top:6px; }
+  .temp { flex:1; min-width:150px; text-align:left; background:#fff; color:var(--ink); border:2px solid var(--line); display:grid; gap:2px; }
+  .temp:hover { background:#fff; }
+  .temp span { font-weight:400; font-size:.8rem; color:var(--muted); }
+  .temp.hot.on { background:#fdecea; border-color:#d64545; }
+  .temp.warm.on { background:#fff4e0; border-color:#e08e0b; }
+  .temp.cold.on { background:#e8f2fd; border-color:#1182F0; }
+  .crow { display:flex; justify-content:space-between; gap:10px; align-items:center; border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:10px; cursor:pointer; }
+  .crow:hover { background:var(--soft); }
+  .pill { padding:3px 12px; border-radius:999px; font-weight:700; font-size:.8rem; text-transform:uppercase; }
+  .pill.hot { background:#fdecea; color:#b3261e; }
+  .pill.warm { background:#fff4e0; color:#a65f00; }
+  .pill.cold { background:#e8f2fd; color:#0B5C8D; }
   #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:8px; opacity:0; transition:opacity .2s; pointer-events:none; }
   #toast.show { opacity:1; }
   details { margin-top:22px; }
@@ -63,40 +80,32 @@
     </div>
   </header>
   <main>
-    <div class="tabs" id="tabs"></div>
-    <div class="box">
-      <h2 id="title"></h2>
-      <div class="fine" id="saved"></div>
-      <div id="fields"></div>
-      <div class="bar">
-        <button id="save">Save</button>
-        <button class="alt" id="undo">Undo last save</button>
-        <button class="alt" id="copyall">Copy all four fields</button>
-      </div>
-      <details>
-        <summary>Backup and restore</summary>
-        <p class="fine">Your text is stored only in this browser. Copy a backup after every big change and keep it somewhere private.</p>
-        <textarea id="bk" rows="5" placeholder="Paste a backup here to restore it"></textarea>
-        <div class="bar"><button class="alt" id="bkcopy">Copy backup of all agents</button><button class="alt" id="bkrestore">Restore from pasted backup</button></div>
-      </details>
-    </div>
-    <p class="fine">Don't store API keys, passwords, or real client or patient information here.</p>
+    <div class="tabs" id="nav"></div>
+    <div id="view"></div>
+    <details>
+      <summary>Backup and restore</summary>
+      <p class="fine">Everything is stored only in this browser. Copy a backup after every big change and keep it somewhere private.</p>
+      <textarea id="bk" rows="5" placeholder="Paste a backup here to restore it"></textarea>
+      <div class="bar"><button class="alt" id="bkcopy">Copy backup of everything</button><button class="alt" id="bkrestore">Restore from pasted backup</button></div>
+    </details>
+    <p class="fine">Client contact details and notes stay in this browser only. Don't store API keys, passwords, or patient or case information here.</p>
   </main>
 </div>
 <div id="toast"></div>
 
 <script>
-// Where the Exit button goes. Change this if your dashboard lives somewhere else.
 const DASHBOARD_URL = "https://taniad2169.github.io/SwanDesk-AI-Demo/";
 
 const AGENTS=[["jennifer","Jennifer","Phone receptionist"],["eva","Eva","Executive assistant"],["jonathan","Jonathan","Legal & compliance research"],["rosie","Rosie","Social media marketing"]];
 const FIELDS=[["greeting","Greeting","What the agent says first.",3],["personality","Personality","Voice, tone, manner, what to do and avoid.",6],["prompt","Prompt","Core instructions and rules.",12],["script","Script","Step-by-step flow and sample lines.",12]];
-const K="wsbo_data",P="wsbo_pw",S="wsbo_salt",OK="wsbo_ok";
+const INDUSTRIES=["Medical or dental practice","Law firm","Real estate","Mortgage","Insurance","Other professional service"];
+const TEMPS=[["hot","Hot","Definitely will buy"],["warm","Warm","Interested, needs a little push and answers to questions"],["cold","Cold","Just testing"]];
+const K="wsbo_data",KC="wsbo_clients",P="wsbo_pw",S="wsbo_salt",OK="wsbo_ok";
 const $=id=>document.getElementById(id);
-let data={},cur="jennifer";
-try{data=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
-const persist=()=>localStorage.setItem(K,JSON.stringify(data));
-const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+let data=load(K,{}),clients=load(KC,{}),view="onboard",cur="jennifer",scope="default",editId=null,temp="",filter="all";
+const pD=()=>localStorage.setItem(K,JSON.stringify(data)),pC=()=>localStorage.setItem(KC,JSON.stringify(clients));
+const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1800)}
 async function hash(pw,salt){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+pw));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
 
@@ -124,38 +133,88 @@ function openApp(){sessionStorage.setItem(OK,"1");$("gate").hidden=true;$("app")
 $("lock").onclick=()=>{sessionStorage.removeItem(OK);location.reload()};
 if(sessionStorage.getItem(OK)&&!first)openApp();
 
-function render(){
-  $("tabs").innerHTML=AGENTS.map(a=>`<button class="tab${a[0]===cur?" on":""}" data-a="${a[0]}">${a[1]}</button>`).join("");
-  const a=AGENTS.find(x=>x[0]===cur),d=data[cur]||{};
-  $("title").textContent=a[1]+" \u2014 "+a[2];
-  $("fields").innerHTML=FIELDS.map(f=>`<div class="fld"><div class="row"><label for="f_${f[0]}">${f[1]}</label><span class="hint">${f[2]}</span><span class="cnt" id="c_${f[0]}"></span><button class="alt mini" data-copy="${f[0]}">Copy</button></div><textarea id="f_${f[0]}" rows="${f[3]}">${esc(d[f[0]]||"")}</textarea></div>`).join("");
-  count();
-  $("saved").textContent=d.saved?"Last saved "+new Date(d.saved).toLocaleString():"Not saved yet";
+/* ---------- views ---------- */
+function formHTML(c){
+  c=c||{};const v=k=>esc(c[k]);
+  return `<div class="box"><h2>${editId?"Edit client":"Onboard new client"}</h2>
+  <div class="gridf">
+    <label>Full name<input id="i_name" type="text" value="${v("name")}"></label>
+    <label>Business name<input id="i_biz" type="text" value="${v("biz")}"></label>
+    <label>Phone<input id="i_phone" type="tel" value="${v("phone")}"></label>
+    <label>Email<input id="i_email" type="email" value="${v("email")}"></label>
+    <label class="wide">Address<input id="i_addr" type="text" value="${v("addr")}"></label>
+    <label>Industry<select id="i_ind">${INDUSTRIES.map(x=>`<option${c.ind===x?" selected":""}>${x}</option>`).join("")}</select></label>
+    <label class="wide">Hours of operation<textarea id="i_hours" rows="3" placeholder="Mon-Fri 9am-5pm, Sat 9am-1pm">${v("hours")}</textarea></label>
+    <label class="wide">Notes: who they are, personality, anything to remember (800 characters max)<textarea id="i_notes" rows="5" maxlength="800">${v("notes")}</textarea><span class="cnt" id="notecnt"></span></label>
+  </div>
+  <div class="fld"><b style="color:var(--ocean)">How likely are they to buy?</b>
+    <div class="temps">${TEMPS.map(t=>`<button type="button" class="temp ${t[0]}${temp===t[0]?" on":""}" data-t="${t[0]}"><b>${t[1]}</b><span>${t[2]}</span></button>`).join("")}</div></div>
+  <div class="err" id="ferr"></div>
+  <div class="bar"><button id="savec">${editId?"Update client":"Save client"}</button>${editId?'<button class="alt" id="cagents">Edit agent prompts</button><button class="alt" id="cback">Back to list</button><button class="alt" id="cdel">Delete</button>':""}</div></div>`;
 }
-function count(){FIELDS.forEach(f=>{const v=$("f_"+f[0]).value.trim();$("c_"+f[0]).textContent=(v?v.split(/\s+/).length:0)+" words"})}
+function listHTML(){
+  const ids=Object.keys(clients).sort((a,b)=>clients[b].created-clients[a].created).filter(i=>filter==="all"||clients[i].temp===filter);
+  return `<div class="box"><h2>Clients</h2>
+  <div class="tabs">${["all"].concat(TEMPS.map(t=>t[0])).map(f=>`<button class="tab${filter===f?" on":""}" data-f="${f}">${f[0].toUpperCase()+f.slice(1)}</button>`).join("")}</div>
+  ${ids.length?ids.map(i=>{const c=clients[i];return `<div class="crow" data-open="${i}"><div><b>${esc(c.biz)}</b><div class="fine">${esc(c.name)} &middot; ${esc(c.ind)}</div><div class="fine">${esc(c.email)} &middot; ${esc(c.phone)} &middot; added ${new Date(c.created).toLocaleDateString()}</div></div><span class="pill ${c.temp}">${c.temp}</span></div>`}).join(""):'<p class="fine">No clients here yet.</p>'}</div>`;
+}
+const getA=a=>scope==="default"?(data[a]||{}):((clients[scope].agents||{})[a]||{});
+function setA(a,o){if(scope==="default"){data[a]=o;pD()}else{clients[scope].agents=clients[scope].agents||{};clients[scope].agents[a]=o;pC()}}
+function agentsHTML(){
+  const a=AGENTS.find(x=>x[0]===cur),d=getA(cur),cl=scope!=="default";
+  return `<div class="box">${cl?`<button class="alt mini" id="backc">&larr; Back to ${esc(clients[scope].biz)}</button><p class="fine">Prompts for this client only.</p>`:'<p class="fine">Default templates. Inside a client, "Fill from default template" copies these in to start from.</p>'}
+  <div class="tabs">${AGENTS.map(x=>`<button class="tab${x[0]===cur?" on":""}" data-a="${x[0]}">${x[1]}</button>`).join("")}</div>
+  <h2>${a[1]} \u2014 ${a[2]}</h2><div class="fine">${d.saved?"Last saved "+new Date(d.saved).toLocaleString():"Not saved yet"}</div>
+  ${FIELDS.map(f=>`<div class="fld"><div class="row"><label for="f_${f[0]}">${f[1]}</label><span class="hint">${f[2]}</span><span class="cnt" id="c_${f[0]}"></span><button class="alt mini" data-copy="${f[0]}">Copy</button></div><textarea id="f_${f[0]}" rows="${f[3]}">${esc(d[f[0]])}</textarea></div>`).join("")}
+  <div class="bar"><button id="save">Save</button><button class="alt" id="undo">Undo last save</button><button class="alt" id="copyall">Copy all four fields</button>${cl?'<button class="alt" id="fill">Fill from default template</button>':""}</div></div>`;
+}
+function render(){
+  const act=view==="onboard"?"onboard":(view==="agents"&&scope==="default")?"agents":"clients";
+  $("nav").innerHTML=[["onboard","Onboard client"],["clients","Clients ("+Object.keys(clients).length+")"],["agents","Agent templates"]].map(n=>`<button class="tab${n[0]===act?" on":""}" data-n="${n[0]}">${n[1]}</button>`).join("");
+  $("view").innerHTML=view==="onboard"?formHTML(null):view==="edit"?formHTML(clients[editId]):view==="clients"?listHTML():agentsHTML();
+  if($("i_notes"))noteCount();
+  if($("f_greeting"))count();
+}
+const noteCount=()=>{$("notecnt").textContent=$("i_notes").value.length+" / 800"};
+const count=()=>FIELDS.forEach(f=>{const v=$("f_"+f[0]).value.trim();$("c_"+f[0]).textContent=(v?v.split(/\s+/).length:0)+" words"});
 const val=k=>$("f_"+k).value;
 const copy=t=>navigator.clipboard.writeText(t).then(()=>toast("Copied"),()=>toast("Copy blocked by browser"));
 
-$("tabs").onclick=e=>{const a=e.target.dataset.a;if(a){cur=a;render()}};
-$("fields").oninput=count;
-$("fields").onclick=e=>{const k=e.target.dataset.copy;if(k)copy(val(k))};
-$("save").onclick=()=>{
-  const d=data[cur]||{},prev={},n={};
-  FIELDS.forEach(f=>{prev[f[0]]=d[f[0]]||"";n[f[0]]=val(f[0])});
-  n.prev=prev;n.saved=Date.now();data[cur]=n;persist();render();toast("Saved");
+/* ---------- actions ---------- */
+function saveClient(){
+  const g=id=>$(id).value.trim(),ferr=m=>{$("ferr").textContent=m};
+  const c={name:g("i_name"),biz:g("i_biz"),phone:g("i_phone"),email:g("i_email"),addr:g("i_addr"),ind:$("i_ind").value,hours:g("i_hours"),notes:$("i_notes").value.slice(0,800),temp:temp};
+  if(!c.name||!c.biz||!c.email)return ferr("Name, business name and email are required.");
+  if(!temp)return ferr("Pick Hot, Warm or Cold.");
+  if(editId){Object.assign(clients[editId],c);pC();editId=null;view="clients";toast("Client updated")}
+  else{c.created=Date.now();c.agents={};clients["c"+c.created]=c;pC();temp="";toast("Saved to Clients")}
+  render();
+}
+function delClient(){if(confirm("Delete this client and their prompts from this browser?")){delete clients[editId];pC();editId=null;view="clients";render();toast("Deleted")}}
+function saveA(){const d=getA(cur),n={prev:{}};FIELDS.forEach(f=>{n.prev[f[0]]=d[f[0]]||"";n[f[0]]=val(f[0])});n.saved=Date.now();setA(cur,n);render();toast("Saved")}
+function undoA(){const d=getA(cur);if(!d.prev)return toast("Nothing to undo");const n={prev:{}};FIELDS.forEach(f=>{n.prev[f[0]]=d[f[0]]||"";n[f[0]]=d.prev[f[0]]||""});n.saved=Date.now();setA(cur,n);render();toast("Reverted to previous save")}
+function copyAll(){const a=AGENTS.find(x=>x[0]===cur);copy(FIELDS.map(f=>"## "+a[1]+" \u2014 "+f[1]+"\n"+val(f[0])).join("\n\n"))}
+function fillT(){const t=data[cur]||{};FIELDS.forEach(f=>{$("f_"+f[0]).value=t[f[0]]||""});count();toast("Filled. Review, then Save.")}
+
+$("nav").onclick=e=>{const n=e.target.dataset.n;if(!n)return;editId=null;if(n==="onboard"){temp="";view="onboard"}else if(n==="clients"){view="clients"}else{view="agents";scope="default"}render()};
+$("view").onclick=e=>{
+  const el=e.target.closest("[data-t],[data-f],[data-open],[data-a],[data-copy],button[id]");if(!el)return;
+  const D=el.dataset,id=el.id;
+  if(D.t){temp=D.t;document.querySelectorAll(".temp").forEach(b=>b.classList.toggle("on",b.dataset.t===temp));return}
+  if(D.f){filter=D.f;render();return}
+  if(D.open){editId=D.open;temp=clients[editId].temp;view="edit";render();return}
+  if(D.a){cur=D.a;render();return}
+  if(D.copy){copy(val(D.copy));return}
+  const act={savec:saveClient,cagents:()=>{scope=editId;view="agents";render()},cdel:delClient,cback:()=>{editId=null;view="clients";render()},save:saveA,undo:undoA,copyall:copyAll,fill:fillT,backc:()=>{editId=scope;temp=clients[scope].temp;view="edit";render()}}[id];
+  if(act)act();
 };
-$("undo").onclick=()=>{
-  const d=data[cur];if(!d||!d.prev)return toast("Nothing to undo");
-  const n={prev:{}};FIELDS.forEach(f=>{n.prev[f[0]]=d[f[0]]||"";n[f[0]]=d.prev[f[0]]||""});
-  n.saved=Date.now();data[cur]=n;persist();render();toast("Reverted to previous save");
-};
-$("copyall").onclick=()=>{
-  const a=AGENTS.find(x=>x[0]===cur);
-  copy(FIELDS.map(f=>"## "+a[1]+" \u2014 "+f[1]+"\n"+val(f[0])).join("\n\n"));
-};
-$("bkcopy").onclick=()=>copy(JSON.stringify(data));
+$("view").oninput=e=>{const i=e.target.id||"";if(i==="i_notes")noteCount();else if(i.indexOf("f_")===0)count()};
+
+$("bkcopy").onclick=()=>copy(JSON.stringify({__v:2,default:data,clients:clients}));
 $("bkrestore").onclick=()=>{
-  try{const o=JSON.parse($("bk").value);if(typeof o!=="object"||!o)throw 0;data=o;persist();render();toast("Restored")}
+  try{const o=JSON.parse($("bk").value);if(typeof o!=="object"||!o)throw 0;
+    if(o.__v===2){data=o.default||{};clients=o.clients||{}}else{data=o}
+    pD();pC();render();toast("Restored")}
   catch(e){toast("That isn't a valid backup")}
 };
 </script>
