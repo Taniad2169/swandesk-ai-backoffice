@@ -145,12 +145,15 @@ function formHTML(c){
     <label class="wide">Address<input id="i_addr" type="text" value="${v("addr")}"></label>
     <label>Industry<select id="i_ind">${INDUSTRIES.map(x=>`<option${c.ind===x?" selected":""}>${x}</option>`).join("")}</select></label>
     <label class="wide">Hours of operation<textarea id="i_hours" rows="3" placeholder="Mon-Fri 9am-5pm, Sat 9am-1pm">${v("hours")}</textarea></label>
+    <label>Trial length (days)<input id="i_trial" type="number" min="1" max="30" value="${c.trial||7}"></label>
+    <label>Jennifer's demo phone number for this client<input id="i_jnum" type="tel" value="${v("jnum")}" placeholder="+1 (978) 381-8982"></label>
     <label class="wide">Notes: who they are, personality, anything to remember (800 characters max)<textarea id="i_notes" rows="5" maxlength="800">${v("notes")}</textarea><span class="cnt" id="notecnt"></span></label>
   </div>
   <div class="fld"><b style="color:var(--ocean)">How likely are they to buy?</b>
     <div class="temps">${TEMPS.map(t=>`<button type="button" class="temp ${t[0]}${temp===t[0]?" on":""}" data-t="${t[0]}"><b>${t[1]}</b><span>${t[2]}</span></button>`).join("")}</div></div>
   <div class="err" id="ferr"></div>
-  <div class="bar"><button id="savec">${editId?"Update client":"Save client"}</button>${editId?'<button class="alt" id="cagents">Edit agent prompts</button><button class="alt" id="cback">Back to list</button><button class="alt" id="cdel">Delete</button>':""}</div></div>`;
+  <div class="bar"><button id="savec">${editId?"Update client":"Save client"}</button>${editId?'<button class="alt" id="cagents">Edit agent prompts</button><button class="alt" id="genlink">Generate client demo link</button><button class="alt" id="cback">Back to list</button><button class="alt" id="cdel">Delete</button>':""}</div>
+  <div id="linkout" style="display:none;margin-top:16px;padding:14px;background:var(--soft);border:1px dashed var(--ocean);border-radius:10px;word-break:break-all;font-size:.85rem"></div></div>`;
 }
 function listHTML(){
   const ids=Object.keys(clients).sort((a,b)=>clients[b].created-clients[a].created).filter(i=>filter==="all"||clients[i].temp===filter);
@@ -183,7 +186,7 @@ const copy=t=>navigator.clipboard.writeText(t).then(()=>toast("Copied"),()=>toas
 /* ---------- actions ---------- */
 function saveClient(){
   const g=id=>$(id).value.trim(),ferr=m=>{$("ferr").textContent=m};
-  const c={name:g("i_name"),biz:g("i_biz"),phone:g("i_phone"),email:g("i_email"),addr:g("i_addr"),ind:$("i_ind").value,hours:g("i_hours"),notes:$("i_notes").value.slice(0,800),temp:temp};
+  const c={name:g("i_name"),biz:g("i_biz"),phone:g("i_phone"),email:g("i_email"),addr:g("i_addr"),ind:$("i_ind").value,hours:g("i_hours"),trial:Number(g("i_trial"))||7,jnum:g("i_jnum"),notes:$("i_notes").value.slice(0,800),temp:temp};
   if(!c.name||!c.biz||!c.email)return ferr("Name, business name and email are required.");
   if(!temp)return ferr("Pick Hot, Warm or Cold.");
   if(editId){Object.assign(clients[editId],c);pC();editId=null;view="clients";toast("Client updated")}
@@ -195,6 +198,15 @@ function saveA(){const d=getA(cur),n={prev:{}};FIELDS.forEach(f=>{n.prev[f[0]]=d
 function undoA(){const d=getA(cur);if(!d.prev)return toast("Nothing to undo");const n={prev:{}};FIELDS.forEach(f=>{n.prev[f[0]]=d[f[0]]||"";n[f[0]]=d.prev[f[0]]||""});n.saved=Date.now();setA(cur,n);render();toast("Reverted to previous save")}
 function copyAll(){const a=AGENTS.find(x=>x[0]===cur);copy(FIELDS.map(f=>"## "+a[1]+" \u2014 "+f[1]+"\n"+val(f[0])).join("\n\n"))}
 function fillT(){const t=data[cur]||{};FIELDS.forEach(f=>{$("f_"+f[0]).value=t[f[0]]||""});count();toast("Filled. Review, then Save.")}
+function b64urlEncode(str){return btoa(unescape(encodeURIComponent(str)))}
+function genLink(){
+  const c=clients[editId];if(!c)return;
+  const payload={contact:c.name,business:c.biz,email:c.email,phone:c.phone,address:c.addr,industry:c.ind,hours:c.hours,trialDays:c.trial||7,jennifer_number:c.jnum||"",agents:c.agents||{}};
+  const encoded=b64urlEncode(JSON.stringify(payload));
+  const url=DASHBOARD_URL+"dashboard.html#setup="+encoded;
+  const out=$("linkout");out.style.display="block";
+  out.innerHTML=`<strong>Send this link to ${esc(c.name||"the client")}:</strong><br><br><input readonly value="${esc(url)}" style="width:100%" onclick="this.select()"><br><br><span class="fine">This is built from exactly what's saved for this client here — their info, address, hours and all four agents' current prompts. Their ${c.trial||7}-day clock starts the moment they first open it. Jennifer's phone calls still run through Cartesia separately — use "Insert business info into Prompt" on her tab and copy that over to her Cartesia setup.</span>`;
+}
 const BIZ_START="----- BUSINESS INFO (auto-inserted, keep up to date) -----",BIZ_END="----- END BUSINESS INFO -----";
 function insertBiz(){
   const c=clients[scope];if(!c)return;
@@ -213,7 +225,7 @@ $("view").onclick=e=>{
   if(D.open){editId=D.open;temp=clients[editId].temp;view="edit";render();return}
   if(D.a){cur=D.a;render();return}
   if(D.copy){copy(val(D.copy));return}
-  const act={savec:saveClient,cagents:()=>{scope=editId;view="agents";render()},cdel:delClient,cback:()=>{editId=null;view="clients";render()},save:saveA,undo:undoA,copyall:copyAll,fill:fillT,bizinfo:insertBiz,backc:()=>{editId=scope;temp=clients[scope].temp;view="edit";render()}}[id];
+  const act={savec:saveClient,cagents:()=>{scope=editId;view="agents";render()},genlink:genLink,cdel:delClient,cback:()=>{editId=null;view="clients";render()},save:saveA,undo:undoA,copyall:copyAll,fill:fillT,bizinfo:insertBiz,backc:()=>{editId=scope;temp=clients[scope].temp;view="edit";render()}}[id];
   if(act)act();
 };
 $("view").oninput=e=>{const i=e.target.id||"";if(i==="i_notes")noteCount();else if(i.indexOf("f_")===0)count()};
