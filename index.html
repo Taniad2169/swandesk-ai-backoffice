@@ -88,13 +88,22 @@
       <textarea id="bk" rows="5" placeholder="Paste a backup here to restore it"></textarea>
       <div class="bar"><button class="alt" id="bkcopy">Copy backup of everything</button><button class="alt" id="bkrestore">Restore from pasted backup</button></div>
     </details>
-    <p class="fine">Client contact details and notes stay in this browser only. Don't store API keys, passwords, or patient or case information here.</p>
+    <details>
+      <summary>Jennifer live calls (Cartesia sync)</summary>
+      <p class="fine">Lets Jennifer look up a client's business info automatically during a real phone call, instead of you copying it into Cartesia by hand. Run setup once; after that, saving a client or their Jennifer prompt here keeps her live lookup current for that client's number, as long as that client has a Jennifer demo number entered.</p>
+      <div class="fld"><label>Sync secret<input type="password" id="syncsecret" placeholder="Shown once after you run setup"></label></div>
+      <div class="bar"><button class="alt" id="savesecret">Save secret</button><button class="alt" id="runsetup">Run one-time setup</button></div>
+      <p class="fine" id="syncout"></p>
+    </details>
+    <p class="fine">Client contact details and notes stay in this browser only (except what's pushed to Jennifer's live sync above, for clients with a Jennifer number). Don't store API keys, passwords, or patient or case information here.</p>
   </main>
 </div>
 <div id="toast"></div>
 
 <script>
 const DASHBOARD_URL = "https://taniad2169.github.io/SwanDesk-AI-Demo/";
+const JEN_SYNC_URL = "https://swandesk-ai.netlify.app/.netlify/functions/sd-jennifer-admin";
+const SYNC_KEY = "wsbo_syncsecret";
 
 const AGENTS=[["jennifer","Jennifer","Phone receptionist"],["eva","Eva","Executive assistant"],["jonathan","Jonathan","Legal & compliance research"],["rosie","Rosie","Social media marketing"]];
 const FIELDS=[["greeting","Greeting","What the agent says first.",3],["personality","Personality","Voice, tone, manner, what to do and avoid.",6],["prompt","Prompt","Core instructions and rules.",12],["script","Script","Step-by-step flow and sample lines.",12]];
@@ -189,12 +198,14 @@ function saveClient(){
   const c={name:g("i_name"),biz:g("i_biz"),phone:g("i_phone"),email:g("i_email"),addr:g("i_addr"),ind:$("i_ind").value,hours:g("i_hours"),trial:Number(g("i_trial"))||7,jnum:g("i_jnum"),notes:$("i_notes").value.slice(0,800),temp:temp};
   if(!c.name||!c.biz||!c.email)return ferr("Name, business name and email are required.");
   if(!temp)return ferr("Pick Hot, Warm or Cold.");
-  if(editId){Object.assign(clients[editId],c);pC();editId=null;view="clients";toast("Client updated")}
-  else{c.created=Date.now();c.agents={};clients["c"+c.created]=c;pC();temp="";toast("Saved to Clients")}
+  let id;
+  if(editId){Object.assign(clients[editId],c);pC();id=editId;editId=null;view="clients";toast("Client updated")}
+  else{c.created=Date.now();c.agents={};id="c"+c.created;clients[id]=c;pC();temp="";toast("Saved to Clients")}
   render();
+  if(clients[id].jnum)pushLiveJennifer(id);
 }
 function delClient(){if(confirm("Delete this client and their prompts from this browser?")){delete clients[editId];pC();editId=null;view="clients";render();toast("Deleted")}}
-function saveA(){const d=getA(cur),n={prev:{}};FIELDS.forEach(f=>{n.prev[f[0]]=d[f[0]]||"";n[f[0]]=val(f[0])});n.saved=Date.now();setA(cur,n);render();toast("Saved")}
+function saveA(){const d=getA(cur),n={prev:{}};FIELDS.forEach(f=>{n.prev[f[0]]=d[f[0]]||"";n[f[0]]=val(f[0])});n.saved=Date.now();setA(cur,n);render();toast("Saved");if(cur==="jennifer"&&scope!=="default"&&clients[scope]&&clients[scope].jnum)pushLiveJennifer(scope)}
 function undoA(){const d=getA(cur);if(!d.prev)return toast("Nothing to undo");const n={prev:{}};FIELDS.forEach(f=>{n.prev[f[0]]=d[f[0]]||"";n[f[0]]=d.prev[f[0]]||""});n.saved=Date.now();setA(cur,n);render();toast("Reverted to previous save")}
 function copyAll(){const a=AGENTS.find(x=>x[0]===cur);copy(FIELDS.map(f=>"## "+a[1]+" \u2014 "+f[1]+"\n"+val(f[0])).join("\n\n"))}
 function fillT(){const t=data[cur]||{};FIELDS.forEach(f=>{$("f_"+f[0]).value=t[f[0]]||""});count();toast("Filled. Review, then Save.")}
@@ -206,6 +217,21 @@ function genLink(){
   const url=DASHBOARD_URL+"dashboard.html#setup="+encoded;
   const out=$("linkout");out.style.display="block";
   out.innerHTML=`<strong>Send this link to ${esc(c.name||"the client")}:</strong><br><br><input readonly value="${esc(url)}" style="width:100%" onclick="this.select()"><br><br><span class="fine">This is built from exactly what's saved for this client here — their info, address, hours and all four agents' current prompts. Their ${c.trial||7}-day clock starts the moment they first open it. Jennifer's phone calls still run through Cartesia separately — use "Insert business info into Prompt" on her tab and copy that over to her Cartesia setup.</span>`;
+}
+function syncSecret(){return localStorage.getItem(SYNC_KEY)||""}
+async function jenCall(body){
+  const r=await fetch(JEN_SYNC_URL,{method:"POST",headers:Object.assign({"Content-Type":"application/json"},syncSecret()?{Authorization:"Bearer "+syncSecret()}:{}),body:JSON.stringify(body)});
+  let d={};try{d=await r.json()}catch(e){d={error:"Bad response from sync server"}}
+  if(!r.ok)throw new Error(d.error||("Sync error "+r.status));
+  return d;
+}
+async function pushLiveJennifer(id){
+  const c=clients[id];if(!c||!c.jnum)return;
+  const d=(c.agents&&c.agents.jennifer)||{};
+  try{
+    await jenCall({action:"save",id,biz:c.biz,ind:c.ind,addr:c.addr,hours:c.hours,jnum:c.jnum,greeting:d.greeting||"",personality:d.personality||"",prompt:d.prompt||"",script:d.script||""});
+    toast("Synced to Jennifer's live calls");
+  }catch(e){toast("Jennifer sync failed: "+e.message)}
 }
 const BIZ_START="----- BUSINESS INFO (auto-inserted, keep up to date) -----",BIZ_END="----- END BUSINESS INFO -----";
 function insertBiz(){
@@ -236,6 +262,18 @@ $("bkrestore").onclick=()=>{
     if(o.__v===2){data=o.default||{};clients=o.clients||{}}else{data=o}
     pD();pC();render();toast("Restored")}
   catch(e){toast("That isn't a valid backup")}
+};
+
+$("syncsecret").value=syncSecret();
+$("savesecret").onclick=()=>{localStorage.setItem(SYNC_KEY,$("syncsecret").value.trim());toast("Secret saved")};
+$("runsetup").onclick=async()=>{
+  $("syncout").textContent="Running setup...";
+  try{
+    const d=await jenCall({action:"setup"});
+    if(d.syncSecret){localStorage.setItem(SYNC_KEY,d.syncSecret);$("syncsecret").value=d.syncSecret}
+    $("syncout").textContent="Done — Jennifer's live lookup is wired up (Cartesia agent "+d.agentId+"). Your sync secret is saved in this browser.";
+    toast("Setup complete");
+  }catch(e){$("syncout").textContent="Setup failed: "+e.message}
 };
 </script>
 </body>
