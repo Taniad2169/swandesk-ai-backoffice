@@ -75,6 +75,9 @@
   <header>
     <strong>SwanDesk AI Back Office</strong>
     <div class="hbtns">
+      <button class="alt mini" id="openDemo">Open demo site</button>
+      <button class="alt mini" id="openAdmin">Open real admin</button>
+      <button class="alt mini" id="checkLeads">Check for new leads</button>
       <button class="alt mini" id="exit">Exit to dashboard</button>
       <button class="alt mini" id="lock">Lock</button>
     </div>
@@ -101,9 +104,14 @@
 <div id="toast"></div>
 
 <script>
-const DASHBOARD_URL = "https://taniad2169.github.io/SwanDesk-AI-Demo/";
+// Fixed Dec 2026: this used to point at a GitHub Pages mirror of the demo repo (static files only,
+// no /api/ask-agent function there, so every chat agent on a link built from that address was broken).
+// The real, working demo -- the one with working functions -- is this Netlify site.
+const DASHBOARD_URL = "https://swandesk-ai-demo.netlify.app/";
+const REAL_ADMIN_URL = "https://swandesk-ai.netlify.app/admin/";
 const JEN_SYNC_URL = "https://swandesk-ai.netlify.app/.netlify/functions/sd-jennifer-admin";
 const SYNC_KEY = "wsbo_syncsecret";
+const IMPORTED_LEADS_KEY = "wsbo_importedleads";
 
 const AGENTS=[["jennifer","Jennifer","Phone receptionist"],["eva","Eva","Executive assistant"],["jonathan","Jonathan","Legal & compliance research"],["rosie","Rosie","Social media marketing"]];
 const FIELDS=[["greeting","Greeting","What the agent says first.",3],["personality","Personality","Voice, tone, manner, what to do and avoid.",6],["prompt","Prompt","Core instructions and rules.",12],["script","Script","Step-by-step flow and sample lines.",12]];
@@ -121,6 +129,9 @@ async function hash(pw,salt){const b=await crypto.subtle.digest("SHA-256",new Te
 function goDashboard(){sessionStorage.removeItem(OK);location.href=DASHBOARD_URL}
 $("exit").onclick=goDashboard;
 $("gateback").onclick=e=>{e.preventDefault();goDashboard()};
+$("openDemo").onclick=()=>window.open(DASHBOARD_URL,"_blank");
+$("openAdmin").onclick=()=>window.open(REAL_ADMIN_URL,"_blank");
+$("checkLeads").onclick=checkLeads;
 
 const first=!localStorage.getItem(P);
 $("gt").textContent=first?"Create your back office password":"Back office login";
@@ -232,6 +243,29 @@ async function pushLiveJennifer(id){
     await jenCall({action:"save",id,biz:c.biz,ind:c.ind,addr:c.addr,hours:c.hours,jnum:c.jnum,greeting:d.greeting||"",personality:d.personality||"",prompt:d.prompt||"",script:d.script||""});
     toast("Synced to Jennifer's live calls");
   }catch(e){toast("Jennifer sync failed: "+e.message)}
+}
+
+// Pulls in leads dropped server-side by the demo site's own signup form (see sd-jennifer-admin.mjs's
+// "intake" action), so a new demo signup shows up here ready to triage instead of Tania retyping every
+// Formspree email. Needs the sync secret (same one "Run one-time setup" produces) since leads include
+// contact info. Dedupes against IMPORTED_LEADS_KEY so re-checking never creates duplicate clients.
+function importedLeadIds(){return new Set(load(IMPORTED_LEADS_KEY,[]))}
+function markLeadImported(id){const s=importedLeadIds();s.add(id);localStorage.setItem(IMPORTED_LEADS_KEY,JSON.stringify([...s]))}
+async function checkLeads(){
+  if(!syncSecret())return toast("Run one-time setup in “Jennifer live calls” first — that's what creates the secret new leads need.");
+  try{
+    const d=await jenCall({action:"listLeads"});
+    const seen=importedLeadIds();
+    const fresh=(d.leads||[]).filter(l=>!seen.has(l.id));
+    if(!fresh.length)return toast("No new leads.");
+    fresh.forEach(l=>{
+      const id="c"+Date.now()+Math.random().toString(36).slice(2,6);
+      clients[id]={name:l.name||"",biz:l.biz||"",phone:l.phone||"",email:l.email||"",addr:"",ind:INDUSTRIES.includes(l.btype)?l.btype:INDUSTRIES[4],hours:"",trial:7,jnum:"",notes:("From the demo site's signup form."+(l.interest?" Interested in: "+l.interest:"")).slice(0,800),temp:"",created:Date.now(),agents:{}};
+      markLeadImported(l.id);
+    });
+    pC();view="clients";render();
+    toast("Imported "+fresh.length+" new lead"+(fresh.length===1?"":"s")+" into Clients");
+  }catch(e){toast("Couldn't check leads: "+e.message)}
 }
 const BIZ_START="----- BUSINESS INFO (auto-inserted, keep up to date) -----",BIZ_END="----- END BUSINESS INFO -----";
 function insertBiz(){
