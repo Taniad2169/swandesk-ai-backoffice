@@ -175,8 +175,8 @@ function render(){
   if($("i_notes"))noteCount();
   if($("f_greeting"))count();
 }
-const noteCount=()=>{$("notecnt").textContent=$("i_notes").value.length+" / 800"};
-const count=()=>FIELDS.forEach(f=>{const v=$("f_"+f[0]).value.trim();$("c_"+f[0]).textContent=(v?v.split(/\s+/).length:0)+" words"});
+function noteCount(){$("notecnt").textContent=$("i_notes").value.length+" / 800"}
+function count(){FIELDS.forEach(f=>{const v=$("f_"+f[0]).value.trim();$("c_"+f[0]).textContent=(v?v.split(/\s+/).length:0)+" words"})}
 const val=k=>$("f_"+k).value;
 const copy=t=>navigator.clipboard.writeText(t).then(()=>toast("Copied"),()=>toast("Copy blocked by browser"));
 
