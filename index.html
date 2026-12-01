@@ -166,7 +166,7 @@ function agentsHTML(){
   <div class="tabs">${AGENTS.map(x=>`<button class="tab${x[0]===cur?" on":""}" data-a="${x[0]}">${x[1]}</button>`).join("")}</div>
   <h2>${a[1]} \u2014 ${a[2]}</h2><div class="fine">${d.saved?"Last saved "+new Date(d.saved).toLocaleString():"Not saved yet"}</div>
   ${FIELDS.map(f=>`<div class="fld"><div class="row"><label for="f_${f[0]}">${f[1]}</label><span class="hint">${f[2]}</span><span class="cnt" id="c_${f[0]}"></span><button class="alt mini" data-copy="${f[0]}">Copy</button></div><textarea id="f_${f[0]}" rows="${f[3]}">${esc(d[f[0]])}</textarea></div>`).join("")}
-  <div class="bar"><button id="save">Save</button><button class="alt" id="undo">Undo last save</button><button class="alt" id="copyall">Copy all four fields</button>${cl?'<button class="alt" id="fill">Fill from default template</button>':""}</div></div>`;
+  <div class="bar"><button id="save">Save</button><button class="alt" id="undo">Undo last save</button><button class="alt" id="copyall">Copy all four fields</button>${cl?'<button class="alt" id="fill">Fill from default template</button><button class="alt" id="bizinfo">Insert business info into Prompt</button>':""}</div></div>`;
 }
 function render(){
   const act=view==="onboard"?"onboard":(view==="agents"&&scope==="default")?"agents":"clients";
@@ -195,6 +195,14 @@ function saveA(){const d=getA(cur),n={prev:{}};FIELDS.forEach(f=>{n.prev[f[0]]=d
 function undoA(){const d=getA(cur);if(!d.prev)return toast("Nothing to undo");const n={prev:{}};FIELDS.forEach(f=>{n.prev[f[0]]=d[f[0]]||"";n[f[0]]=d.prev[f[0]]||""});n.saved=Date.now();setA(cur,n);render();toast("Reverted to previous save")}
 function copyAll(){const a=AGENTS.find(x=>x[0]===cur);copy(FIELDS.map(f=>"## "+a[1]+" \u2014 "+f[1]+"\n"+val(f[0])).join("\n\n"))}
 function fillT(){const t=data[cur]||{};FIELDS.forEach(f=>{$("f_"+f[0]).value=t[f[0]]||""});count();toast("Filled. Review, then Save.")}
+const BIZ_START="----- BUSINESS INFO (auto-inserted, keep up to date) -----",BIZ_END="----- END BUSINESS INFO -----";
+function insertBiz(){
+  const c=clients[scope];if(!c)return;
+  const block=`${BIZ_START}\nBusiness name: ${c.biz||"(not on file)"}\nPhysical address: ${c.addr||"(not on file)"}\nPhone: ${c.phone||"(not on file)"}\nHours of operation: ${c.hours||"(not on file)"}\n${BIZ_END}`;
+  const ta=$("f_prompt"),v=ta.value,si=v.indexOf(BIZ_START),ei=v.indexOf(BIZ_END);
+  ta.value=(si>-1&&ei>-1)?v.slice(0,si)+block+v.slice(ei+BIZ_END.length):block+(v.trim()?"\n\n"+v:"");
+  count();toast("Inserted into Prompt — review, then Save");
+}
 
 $("nav").onclick=e=>{const n=e.target.dataset.n;if(!n)return;editId=null;if(n==="onboard"){temp="";view="onboard"}else if(n==="clients"){view="clients"}else{view="agents";scope="default"}render()};
 $("view").onclick=e=>{
@@ -205,7 +213,7 @@ $("view").onclick=e=>{
   if(D.open){editId=D.open;temp=clients[editId].temp;view="edit";render();return}
   if(D.a){cur=D.a;render();return}
   if(D.copy){copy(val(D.copy));return}
-  const act={savec:saveClient,cagents:()=>{scope=editId;view="agents";render()},cdel:delClient,cback:()=>{editId=null;view="clients";render()},save:saveA,undo:undoA,copyall:copyAll,fill:fillT,backc:()=>{editId=scope;temp=clients[scope].temp;view="edit";render()}}[id];
+  const act={savec:saveClient,cagents:()=>{scope=editId;view="agents";render()},cdel:delClient,cback:()=>{editId=null;view="clients";render()},save:saveA,undo:undoA,copyall:copyAll,fill:fillT,bizinfo:insertBiz,backc:()=>{editId=scope;temp=clients[scope].temp;view="edit";render()}}[id];
   if(act)act();
 };
 $("view").oninput=e=>{const i=e.target.id||"";if(i==="i_notes")noteCount();else if(i.indexOf("f_")===0)count()};
