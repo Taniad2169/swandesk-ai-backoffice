@@ -221,13 +221,18 @@ function undoA(){const d=getA(cur);if(!d.prev)return toast("Nothing to undo");co
 function copyAll(){const a=AGENTS.find(x=>x[0]===cur);copy(FIELDS.map(f=>"## "+a[1]+" \u2014 "+f[1]+"\n"+val(f[0])).join("\n\n"))}
 function fillT(){const t=data[cur]||{};FIELDS.forEach(f=>{$("f_"+f[0]).value=t[f[0]]||""});count();toast("Filled. Review, then Save.")}
 function b64urlEncode(str){return btoa(unescape(encodeURIComponent(str)))}
-function genLink(){
+async function genLink(){
   const c=clients[editId];if(!c)return;
   const payload={contact:c.name,business:c.biz,email:c.email,phone:c.phone,address:c.addr,industry:c.ind,hours:c.hours,trialDays:c.trial||7,jennifer_number:c.jnum||"",agents:c.agents||{}};
-  const encoded=b64urlEncode(JSON.stringify(payload));
-  const url=DASHBOARD_URL+"dashboard.html#setup="+encoded;
-  const out=$("linkout");out.style.display="block";
-  out.innerHTML=`<strong>Send this link to ${esc(c.name||"the client")}:</strong><br><br><input readonly value="${esc(url)}" style="width:100%" onclick="this.select()"><br><br><span class="fine">This is built from exactly what's saved for this client here — their info, address, hours and all four agents' current prompts. Their ${c.trial||7}-day clock starts the moment they first open it. Jennifer's phone calls still run through Cartesia separately — use "Insert business info into Prompt" on her tab and copy that over to her Cartesia setup.</span>`;
+  const out=$("linkout");out.style.display="block";out.innerHTML="Creating private link...";
+  try{
+    const r=await fetch("https://swandesk-ai.netlify.app/.netlify/functions/sd-demo-link",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},syncSecret()?{Authorization:"Bearer "+syncSecret()}:{}),body:JSON.stringify(Object.assign({action:"create"},payload))});
+    let d={};try{d=await r.json()}catch(e){d={error:"Bad response from link server"}}
+    if(!r.ok)throw new Error(d.error||("Link error "+r.status));
+    out.innerHTML=`<strong>Send this link to ${esc(c.name||"the client")}:</strong><br><br><input readonly value="${esc(d.url)}" style="width:100%" onclick="this.select()"><br><br><span class="fine">This is a short private link tied to ${esc(c.email||"their email on file")}. They will need to enter that exact email once to open it. Their ${c.trial||7}-day clock starts the moment they first verify and open it. Jennifer's phone calls still run through Cartesia separately — use "Insert business info into Prompt" on her tab and copy that over to her Cartesia setup.</span>`;
+  }catch(e){
+    out.innerHTML="Could not create the link: "+esc(e.message)+". Make sure the sync secret above is saved and try again.";
+  }
 }
 function syncSecret(){return localStorage.getItem(SYNC_KEY)||""}
 async function jenCall(body){
