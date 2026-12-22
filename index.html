@@ -166,13 +166,14 @@ function formHTML(c){
     <label>Industry<select id="i_ind">${INDUSTRIES.map(x=>`<option${c.ind===x?" selected":""}>${x}</option>`).join("")}</select></label>
     <label class="wide">Hours of operation<textarea id="i_hours" rows="3" placeholder="Mon-Fri 9am-5pm, Sat 9am-1pm">${v("hours")}</textarea></label>
     <label>Trial length (days)<input id="i_trial" type="number" min="1" max="30" value="${c.trial||7}"></label>
+    <label>Plan<select id="i_plan"><option value="demo"${c.plan!=="paid"?" selected":""}>Demo trial</option><option value="paid"${c.plan==="paid"?" selected":""}>Paid client (no countdown)</option></select></label>
     <label>Jennifer's demo phone number for this client<input id="i_jnum" type="tel" value="${v("jnum")}" placeholder="+1 (978) 381-8982"></label>
     <label class="wide">Notes: who they are, personality, anything to remember (800 characters max)<textarea id="i_notes" rows="5" maxlength="800">${v("notes")}</textarea><span class="cnt" id="notecnt"></span></label>
   </div>
   <div class="fld"><b style="color:var(--ocean)">How likely are they to buy?</b>
     <div class="temps">${TEMPS.map(t=>`<button type="button" class="temp ${t[0]}${temp===t[0]?" on":""}" data-t="${t[0]}"><b>${t[1]}</b><span>${t[2]}</span></button>`).join("")}</div></div>
   <div class="err" id="ferr"></div>
-  <div class="bar"><button id="savec">${editId?"Update client":"Save client"}</button>${editId?'<button class="alt" id="cagents">Edit agent prompts</button><button class="alt" id="genlink">Generate client demo link</button><button class="alt" id="cback">Back to list</button><button class="alt" id="cdel">Delete</button>':""}</div>
+  <div class="bar"><button id="savec">${editId?"Update client":"Save client"}</button>${editId?'<button class="alt" id="cagents">Edit agent prompts</button><button class="alt" id="genlink">'+(c.plan==="paid"?"Generate client link":"Generate client demo link")+'</button><button class="alt" id="cback">Back to list</button><button class="alt" id="cdel">Delete</button>':""}</div>
   <div id="linkout" style="display:none;margin-top:16px;padding:14px;background:var(--soft);border:1px dashed var(--ocean);border-radius:10px;word-break:break-all;font-size:.85rem"></div></div>`;
 }
 function listHTML(){
@@ -206,7 +207,7 @@ const copy=t=>navigator.clipboard.writeText(t).then(()=>toast("Copied"),()=>toas
 /* ---------- actions ---------- */
 function saveClient(){
   const g=id=>$(id).value.trim(),ferr=m=>{$("ferr").textContent=m};
-  const c={name:g("i_name"),biz:g("i_biz"),phone:g("i_phone"),email:g("i_email"),addr:g("i_addr"),ind:$("i_ind").value,hours:g("i_hours"),trial:Number(g("i_trial"))||7,jnum:g("i_jnum"),notes:$("i_notes").value.slice(0,800),temp:temp};
+  const c={name:g("i_name"),biz:g("i_biz"),phone:g("i_phone"),email:g("i_email"),addr:g("i_addr"),ind:$("i_ind").value,hours:g("i_hours"),trial:Number(g("i_trial"))||7,plan:($("i_plan")||{}).value==="paid"?"paid":"demo",jnum:g("i_jnum"),notes:$("i_notes").value.slice(0,800),temp:temp};
   if(!c.name||!c.biz||!c.email)return ferr("Name, business name and email are required.");
   if(!temp)return ferr("Pick Hot, Warm or Cold.");
   let id;
@@ -223,13 +224,13 @@ function fillT(){const t=data[cur]||{};FIELDS.forEach(f=>{$("f_"+f[0]).value=t[f
 function b64urlEncode(str){return btoa(unescape(encodeURIComponent(str)))}
 async function genLink(){
   const c=clients[editId];if(!c)return;
-  const payload={contact:c.name,business:c.biz,email:c.email,phone:c.phone,address:c.addr,industry:c.ind,hours:c.hours,trialDays:c.trial||7,jennifer_number:c.jnum||"",agents:c.agents||{}};
+  const payload={contact:c.name,business:c.biz,email:c.email,phone:c.phone,address:c.addr,industry:c.ind,hours:c.hours,trialDays:c.trial||7,plan:c.plan==="paid"?"paid":"demo",jennifer_number:c.jnum||"",agents:c.agents||{}};
   const out=$("linkout");out.style.display="block";out.innerHTML="Creating private link...";
   try{
     const r=await fetch("https://swandesk-ai.netlify.app/.netlify/functions/sd-demo-link",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},syncSecret()?{Authorization:"Bearer "+syncSecret()}:{}),body:JSON.stringify(Object.assign({action:"create"},payload))});
     let d={};try{d=await r.json()}catch(e){d={error:"Bad response from link server"}}
     if(!r.ok)throw new Error(d.error||("Link error "+r.status));
-    out.innerHTML=`<strong>Send this link to ${esc(c.name||"the client")}:</strong><br><br><input readonly value="${esc(d.url)}" style="width:100%" onclick="this.select()"><br><br><span class="fine">This is a short private link tied to ${esc(c.email||"their email on file")}. They will need to enter that exact email once to open it. Their ${c.trial||7}-day clock starts the moment they first verify and open it. Jennifer's phone calls still run through Cartesia separately — use "Insert business info into Prompt" on her tab and copy that over to her Cartesia setup.</span>`;
+    out.innerHTML=`<strong>Send this link to ${esc(c.name||"the client")}:</strong><br><br><input readonly value="${esc(d.url)}" style="width:100%" onclick="this.select()"><br><br><span class="fine">This is a short private link tied to ${esc(c.email||"their email on file")}. They will need to enter that exact email once to open it. ${c.plan==="paid"?"This is a paid client link: there is no countdown, and Jennifer treats their phone line as a paying client.":"Their "+(c.trial||7)+"-day clock starts the moment they first verify and open it."} Jennifer's phone calls still run through Cartesia separately — use "Insert business info into Prompt" on her tab and copy that over to her Cartesia setup.</span>`;
   }catch(e){
     out.innerHTML="Could not create the link: "+esc(e.message)+". Make sure the sync secret above is saved and try again.";
   }
